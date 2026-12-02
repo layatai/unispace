@@ -36,6 +36,7 @@
 		1888221B7E0ADB4081F86E20 /* LossyTransportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F41C946AAE5721E658A1DD11 /* LossyTransportTests.swift */; };
 		18FE967A9F32A884A7AB69CC /* ControlRoutingPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22156FBFA8C341F3E0E3494 /* ControlRoutingPolicy.swift */; };
 		1CF86561870DB5B6B5215E3B /* CGEventInputInjector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FB1C3CA1F6EAACE025F81C8 /* CGEventInputInjector.swift */; };
+		1E09F623CF73A8C8E606E89C /* DisplayLayoutHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A577F1DB89B22A94D9D2F7C /* DisplayLayoutHistoryTests.swift */; };
 		1E5D7DE173BD3BFB85C3855D /* ClipboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08ECF73A3310CB81B011268 /* ClipboardViewModel.swift */; };
 		226EF79ED0B50E3504DC4EDD /* UniSpaceClipboardProviderShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DF2D1996626052C12F220B62 /* UniSpaceClipboardProviderShared.framework */; };
 		22C3836F82F335609B866861 /* UniSpaceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BB0E1195B12A9CCB81CDE1 /* UniSpaceUITests.swift */; };
@@ -166,8 +167,10 @@
 		CF753FA2BB7EB0FE40A588A6 /* UniSpaceInfrastructure.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A92FBB5C74B263098DBE15F3 /* UniSpaceInfrastructure.framework */; };
 		D0DF7E954936FBBA125139E0 /* FileTransferUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 908F95DFCA8BBA9EDB02324C /* FileTransferUITests.swift */; };
 		D26425BBE8F10BE685F1F55B /* ContinuityDestinationResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D5FD5232DF4539B67F27ABF /* ContinuityDestinationResolverTests.swift */; };
+		D329A04BDF300600295D230B /* DisplayLayoutHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2F5D1CBF02243253E595A1 /* DisplayLayoutHistory.swift */; };
 		D3C77E24F4DD968A02E435CD /* UniSpaceClipboardProviderShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DF2D1996626052C12F220B62 /* UniSpaceClipboardProviderShared.framework */; };
 		D5635524C7AA9BBB1F2B6859 /* ClipboardViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08ECF73A3310CB81B011268 /* ClipboardViewModel.swift */; };
+		D68B82931D81D2967D3F1B7A /* DisplayLayoutHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F2F5D1CBF02243253E595A1 /* DisplayLayoutHistory.swift */; };
 		D6C46B4AB5494B18857AC011 /* ClipboardProviderModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877E1AAFA181E1EBA8DD6AB4 /* ClipboardProviderModels.swift */; };
 		D700CC1082F44B9DF9B808C0 /* QUICIdentityProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE82F53A1249F27E6522D98E /* QUICIdentityProvider.swift */; };
 		D9549FED17A509843470BC7D /* SimulationOrchestrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1929DAE384C26724BCAB42A8 /* SimulationOrchestrator.swift */; };
@@ -510,7 +513,9 @@
 		380771ED9868DD227AD28128 /* ClipboardStreamCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardStreamCoordinator.swift; sourceTree = "<group>"; };
 		38E342977FC8695FF8EE7EF6 /* ContinuityWorkspaceConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContinuityWorkspaceConfiguration.swift; sourceTree = "<group>"; };
 		396EF7130426EC0FFDFA4394 /* ClipboardStreamProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardStreamProtocol.swift; sourceTree = "<group>"; };
+		3A577F1DB89B22A94D9D2F7C /* DisplayLayoutHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayLayoutHistoryTests.swift; sourceTree = "<group>"; };
 		3CB4B943AD906BC099B164E8 /* AuthenticatedPointerTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthenticatedPointerTransport.swift; sourceTree = "<group>"; };
+		3F2F5D1CBF02243253E595A1 /* DisplayLayoutHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayLayoutHistory.swift; sourceTree = "<group>"; };
 		433D591FE5C6EA589EA494E5 /* ClipboardFeatureBaselineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardFeatureBaselineTests.swift; sourceTree = "<group>"; };
 		448153996FA9A3A4DC5A90F0 /* TransferCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransferCenterView.swift; sourceTree = "<group>"; };
 		469284CBAF267B56A4B56BBA /* WorkspaceReplicaMergerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceReplicaMergerTests.swift; sourceTree = "<group>"; };
@@ -764,6 +769,7 @@
 				38E342977FC8695FF8EE7EF6 /* ContinuityWorkspaceConfiguration.swift */,
 				0532F3407215F29850C4C079 /* DesignSystem.swift */,
 				C1884A9135A3257510B0A8F0 /* DevicesView.swift */,
+				3F2F5D1CBF02243253E595A1 /* DisplayLayoutHistory.swift */,
 				B5E239C50434E115697BAFB7 /* DisplaysView.swift */,
 				AAEC587D8B279C9E6BB97FB8 /* FileTransferComposition.swift */,
 				4A74BB5506240707D92668BC /* FileTransferViewModel.swift */,
@@ -828,6 +834,7 @@
 			isa = PBXGroup;
 			children = (
 				433D591FE5C6EA589EA494E5 /* ClipboardFeatureBaselineTests.swift */,
+				3A577F1DB89B22A94D9D2F7C /* DisplayLayoutHistoryTests.swift */,
 			);
 			path = AppTests;
 			sourceTree = "<group>";
@@ -1488,6 +1495,7 @@
 				3439ECFCEA09B60ABA6FCDD3 /* ContinuityWorkspaceConfiguration.swift in Sources */,
 				78B81DC2D0676E5595C7897B /* DesignSystem.swift in Sources */,
 				C068575E8069A5EFCEFF9B1D /* DevicesView.swift in Sources */,
+				D68B82931D81D2967D3F1B7A /* DisplayLayoutHistory.swift in Sources */,
 				CEA146ECA0410A489A48C28B /* DisplaysView.swift in Sources */,
 				776E04431ED4774F531FC12E /* FileTransferComposition.swift in Sources */,
 				F3ABF8281F85D3FDD778C52A /* FileTransferViewModel.swift in Sources */,
@@ -1577,6 +1585,8 @@
 				E8FEE9EA1363D94E2CD62964 /* ContinuityWorkspaceConfiguration.swift in Sources */,
 				A5825A5AAE248A87AC23AA72 /* DesignSystem.swift in Sources */,
 				2D8A58FC4EEE78380FBDFB6D /* DevicesView.swift in Sources */,
+				D329A04BDF300600295D230B /* DisplayLayoutHistory.swift in Sources */,
+				1E09F623CF73A8C8E606E89C /* DisplayLayoutHistoryTests.swift in Sources */,
 				368A02580EEEA145EEE3871A /* DisplaysView.swift in Sources */,
 				CF47B81155DBE0ED4458B67F /* FileTransferComposition.swift in Sources */,
 				449FD7A18C98C30188F8F888 /* FileTransferViewModel.swift in Sources */,

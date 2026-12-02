@@ -5,7 +5,7 @@ import UniSpaceDomain
 /// keyboard-accessible list of the connections it produces.
 struct DisplaysView: View {
     @ObservedObject var model: AppModel
-    @State private var resetToken = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.stackSpacing) {
@@ -13,7 +13,9 @@ struct DisplaysView: View {
                 title: "Display Topology",
                 detail: "Arrange displays the way they sit on your desk. Offline devices stay in place and are bypassed until they reconnect."
             ) {
-                Button("Reset Layout") { resetToken += 1 }
+                Button("Reset Layout") {
+                    withAnimation(reduceMotion ? nil : .unispace) { model.setDisplayPositions([:]) }
+                }
                     .controlSize(.small)
                     .disabled(model.allDisplays.count < 2)
             }
@@ -32,7 +34,7 @@ struct DisplaysView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 topologyLegend
-                TopologyCanvas(model: model, resetToken: resetToken)
+                TopologyCanvas(model: model)
                     .frame(minHeight: 300)
                 ConnectionList(model: model)
             }
@@ -75,10 +77,8 @@ private struct DisplayLegendItem: View {
 
 private struct TopologyCanvas: View {
     @ObservedObject var model: AppModel
-    let resetToken: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var unitPositions: [DisplayID: CGPoint] = [:]
     @State private var dragging: DisplayID?
     @State private var dragTranslation: CGSize = .zero
     @State private var snapTarget: DisplayID?
@@ -112,11 +112,6 @@ private struct TopologyCanvas: View {
                     .strokeBorder(Theme.hairline)
             )
             .clipShape(.rect(cornerRadius: Metrics.cardRadius, style: .continuous))
-            .onAppear { seedPositions(replacingAll: false) }
-            .onChange(of: model.allDisplays.map(\.id)) { _, _ in seedPositions(replacingAll: false) }
-            .onChange(of: resetToken) { _, _ in
-                withAnimation(reduceMotion ? nil : .unispace) { seedPositions(replacingAll: true) }
-            }
         }
     }
 
@@ -260,10 +255,14 @@ private struct TopologyCanvas: View {
                 snapTarget = nil
 
                 if size.width > 0, size.height > 0 {
-                    unitPositions[display.id] = CGPoint(
+                    var positions = model.allDisplays.reduce(into: model.displayPositions) { positions, display in
+                        if positions[display.id] == nil { positions[display.id] = defaultPosition(for: display.id) }
+                    }
+                    positions[display.id] = CGPoint(
                         x: resting.x / size.width,
                         y: resting.y / size.height
                     )
+                    model.setDisplayPositions(positions)
                 }
                 if let target {
                     connect(display, to: target, in: size)
@@ -299,7 +298,7 @@ private struct TopologyCanvas: View {
     // MARK: Geometry
 
     private func point(for id: DisplayID, in size: CGSize) -> CGPoint {
-        let unit = unitPositions[id] ?? CGPoint(x: 0.5, y: 0.5)
+        let unit = model.displayPositions[id] ?? defaultPosition(for: id)
         var result = CGPoint(x: unit.x * size.width, y: unit.y * size.height)
         if dragging == id {
             result.x += dragTranslation.width
@@ -333,26 +332,16 @@ private struct TopologyCanvas: View {
 
     // MARK: State
 
-    /// Lays displays out grouped by Mac — one row per Mac. Existing positions
-    /// survive unless a reset was requested, so the canvas never jumps while a
-    /// peer's workspace update arrives.
-    private func seedPositions(replacingAll: Bool) {
+    private func defaultPosition(for id: DisplayID) -> CGPoint {
         let devices = model.devices.filter { !$0.displays.isEmpty }
-        guard !devices.isEmpty else { return }
-        var result = replacingAll ? [:] : unitPositions
-        let rowCount = devices.count
-        for (row, device) in devices.enumerated() {
-            let columnCount = device.displays.count
-            for (column, display) in device.displays.enumerated() {
-                guard replacingAll || result[display.id] == nil else { continue }
-                result[display.id] = CGPoint(
-                    x: Double(column + 1) / Double(columnCount + 1),
-                    y: Double(row + 1) / Double(rowCount + 1)
-                )
-            }
+        guard let row = devices.firstIndex(where: { $0.displays.contains { $0.id == id } }),
+              let column = devices[row].displays.firstIndex(where: { $0.id == id }) else {
+            return CGPoint(x: 0.5, y: 0.5)
         }
-        let live = Set(model.allDisplays.map(\.id))
-        unitPositions = result.filter { live.contains($0.key) }
+        return CGPoint(
+            x: Double(column + 1) / Double(devices[row].displays.count + 1),
+            y: Double(row + 1) / Double(devices.count + 1)
+        )
     }
 
     private var uniqueLinks: [EdgeLink] {

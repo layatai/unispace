@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var setupState: SetupState = .needsWorkspace
     @Published private(set) var workspace: WorkspaceSnapshot?
+    @Published private(set) var displayPositions: [DisplayID: CGPoint] = [:]
     @Published private(set) var candidates: [PairingCandidate] = []
     @Published private(set) var connectedDevices: Set<DeviceID> = []
     @Published private(set) var reportedOnlineDeviceIDs: Set<DeviceID> = []
@@ -39,6 +40,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var diagnosticLoggingEnabled = false
 
     private let workspaceStore = FileWorkspaceStore()
+    private var displayLayouts = DisplayLayoutHistory()
     private let trustStore = KeychainTrustStore()
     private let controllerIdentityStore = UserDefaultsControllerIdentityStore()
     private let permissionService = SystemPermissionService()
@@ -149,10 +151,13 @@ final class AppModel: ObservableObject {
         do {
             workspace = try workspaceStore.load()
             if let workspace {
+                displayLayouts.remember(workspace)
+                displayPositions = displayLayouts.positions(for: workspace)
                 currentControllerID = controllerIdentityStore.controllerID(for: workspace.id)
                 currentEpoch = currentControllerID.map {
                     ControllerEpoch(generation: workspace.generation, controllerID: $0)
                 }
+                _ = refreshedLocalDevice(in: workspace)
                 setupState = .ready
                 Task { await startTrustedNetwork(claimControl: false) }
             }
@@ -240,8 +245,7 @@ final class AppModel: ObservableObject {
         do {
             try trustStore.storeWorkspaceKey(key, for: snapshot.id)
             workspaceKeyRevision &+= 1
-            try workspaceStore.save(snapshot)
-            workspace = snapshot
+            try saveWorkspace(snapshot)
             setupState = .ready
             Task { await startTrustedNetwork(claimControl: true) }
         } catch {
@@ -293,8 +297,7 @@ final class AppModel: ObservableObject {
         do {
             let address = try PeerAddress(rawAddress)
             workspace.devices[index].peerAddresses = [address]
-            try workspaceStore.save(workspace)
-            self.workspace = workspace
+            try saveWorkspace(workspace)
             statusMessage = "Connecting to \(workspace.devices[index].name) through Tailscale"
             Task { await startTrustedNetwork(claimControl: isLocalController) }
         } catch {
@@ -339,6 +342,7 @@ final class AppModel: ObservableObject {
         }
 
         self.workspace = nil
+        displayPositions = [:]
         controllerIdentityStore.setControllerID(nil, for: workspace.id)
         connectedDevices = []
         reportedOnlineDeviceIDs = []
@@ -468,12 +472,26 @@ final class AppModel: ObservableObject {
     func connect(_ first: DisplayEndpoint, to second: DisplayEndpoint) {
         guard var workspace else { return }
         workspace.topology.connect(first, to: second)
-        persistAndBroadcast(workspace)
+        saveTopologyEdit(workspace)
     }
 
     func disconnect(_ endpoint: DisplayEndpoint) {
         guard var workspace else { return }
         workspace.topology.disconnect(endpoint)
+        saveTopologyEdit(workspace)
+    }
+
+    func setDisplayPositions(_ positions: [DisplayID: CGPoint]) {
+        guard let workspace else { return }
+        displayLayouts.remember(workspace, positions: positions)
+        displayPositions = displayLayouts.positions(for: workspace)
+    }
+
+    private func saveTopologyEdit(_ snapshot: WorkspaceSnapshot) {
+        guard snapshot.topology.links != workspace?.topology.links else { return }
+        var workspace = snapshot
+        let previousEdit = workspace.topology.editedAt ?? .distantPast
+        workspace.topology.editedAt = max(Date(), previousEdit.addingTimeInterval(0.001))
         persistAndBroadcast(workspace)
     }
 
@@ -502,15 +520,15 @@ final class AppModel: ObservableObject {
                 controllerIdentityStore.setControllerID(nil, for: workspace.id)
             }
             let newKey = PairingCryptoSession.randomData(count: 32)
+            let updated = displayLayouts.applying(to: workspace, replacing: self.workspace)
             for peer in workspace.devices where peer.id != localDeviceID && connectedDevices.contains(peer.id) {
-                try? await transport.send(ControlEnvelope(message: .workspace(workspace)), to: peer.id)
+                try? await transport.send(ControlEnvelope(message: .workspace(updated)), to: peer.id)
                 try? await transport.send(ControlEnvelope(message: .rotateWorkspaceKey(newKey)), to: peer.id)
             }
             do {
                 try trustStore.rotateWorkspaceKey(newKey, for: workspace.id)
                 workspaceKeyRevision &+= 1
-                try workspaceStore.save(workspace)
-                self.workspace = workspace
+                try saveWorkspace(workspace)
                 await startTrustedNetwork(claimControl: isLocalController)
             } catch {
                 lastError = error.localizedDescription
@@ -564,8 +582,7 @@ final class AppModel: ObservableObject {
         do {
             try trustStore.storeWorkspaceKey(key, for: snapshot.id)
             workspaceKeyRevision &+= 1
-            try workspaceStore.save(snapshot)
-            workspace = snapshot
+            try saveWorkspace(snapshot, received: snapshot)
             currentControllerID = controllerIdentityStore.controllerID(for: snapshot.id)
             currentEpoch = currentControllerID.map {
                 ControllerEpoch(generation: snapshot.generation, controllerID: $0)
@@ -587,10 +604,10 @@ final class AppModel: ObservableObject {
                 DisplayEndpoint(displayID: localDisplay.id, edge: .right),
                 to: DisplayEndpoint(displayID: remoteDisplay.id, edge: .left)
             )
+            snapshot.topology.editedAt = Date()
         }
         do {
-            try workspaceStore.save(snapshot)
-            workspace = snapshot
+            try saveWorkspace(snapshot)
             setupState = .ready
             statusMessage = "Paired successfully"
             // Restart so capability-gated portable QUIC and pointer listeners are
@@ -603,9 +620,8 @@ final class AppModel: ObservableObject {
 
     private func persistAndBroadcast(_ snapshot: WorkspaceSnapshot) {
         do {
-            try workspaceStore.save(snapshot)
-            workspace = snapshot
-            Task { await broadcast(ControlEnvelope(message: .workspace(snapshot))) }
+            let updated = try saveWorkspace(snapshot)
+            Task { await broadcast(ControlEnvelope(message: .workspace(updated))) }
         } catch {
             lastError = error.localizedDescription
         }
@@ -634,7 +650,8 @@ final class AppModel: ObservableObject {
                     detail: previous?.detail
                 ))
             })
-            let local = refreshedLocalDevice(in: workspace)
+            guard let latest = self.workspace, latest.id == workspace.id else { return }
+            let local = refreshedLocalDevice(in: latest)
             guard let refreshedWorkspace = self.workspace else { return }
             try await transport.start(
                 localDevice: local,
@@ -649,7 +666,7 @@ final class AppModel: ObservableObject {
                 transport: transport,
                 election: ControllerStateMachine(
                     currentEpoch: currentEpoch,
-                    nextGeneration: workspace.generation + 1
+                    nextGeneration: refreshedWorkspace.generation + 1
                 ),
                 diagnostic: { [diagnosticLog] message in diagnosticLog.record(message) }
             )
@@ -731,8 +748,7 @@ final class AppModel: ObservableObject {
             updated.updateDevice(current)
         }
         if updated != workspace {
-            try? workspaceStore.save(updated)
-            workspace = updated
+            persistAndBroadcastLocally(updated)
         }
         return current
     }
@@ -993,7 +1009,7 @@ final class AppModel: ObservableObject {
                 )
             }
             workspace.updateDevice(current)
-            persistAndBroadcastLocally(workspace)
+            persistAndBroadcastLocally(workspace, received: incoming)
         case let .controllerClaim(epoch):
             let previousEpoch = currentEpoch
             currentEpoch = max(currentEpoch ?? epoch, epoch)
@@ -1202,13 +1218,29 @@ final class AppModel: ObservableObject {
         persistAndBroadcastLocally(workspace)
     }
 
-    private func persistAndBroadcastLocally(_ snapshot: WorkspaceSnapshot) {
+    private func persistAndBroadcastLocally(_ snapshot: WorkspaceSnapshot,
+                                           received incoming: WorkspaceSnapshot? = nil) {
         do {
-            try workspaceStore.save(snapshot)
-            workspace = snapshot
+            try saveWorkspace(snapshot, received: incoming)
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    @discardableResult
+    private func saveWorkspace(_ snapshot: WorkspaceSnapshot,
+                               received incoming: WorkspaceSnapshot? = nil) throws -> WorkspaceSnapshot {
+        let updated = displayLayouts.applying(to: snapshot, replacing: workspace, received: incoming)
+        try workspaceStore.save(updated)
+        displayLayouts.remember(updated)
+        let positions = displayLayouts.positions(for: updated)
+        if displayPositions != positions { displayPositions = positions }
+        if let current = updated.devices.first(where: { $0.id == localDeviceID }),
+           current != workspace?.devices.first(where: { $0.id == localDeviceID }) {
+            transport.updateLocalDevice(current)
+        }
+        workspace = updated
+        return updated
     }
 
     private func broadcast(_ envelope: ControlEnvelope) async {
