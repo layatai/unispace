@@ -265,6 +265,8 @@ public struct EdgeLink: Codable, Hashable, Identifiable, Sendable {
 
 public struct DisplayTopology: Codable, Equatable, Sendable {
     public var links: [EdgeLink]
+    /// Orders explicit topology edits for the same set of displays across workspace replicas.
+    public var editedAt: Date?
 
     public init(links: [EdgeLink] = []) {
         self.links = links

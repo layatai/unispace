@@ -302,6 +302,13 @@ public final class NetworkPeerTransport: PeerTransport, @unchecked Sendable {
 
     public func stop() async { stopSynchronously() }
 
+    public func updateLocalDevice(_ device: DeviceDescriptor) {
+        lock.withLock {
+            guard localDevice?.id == device.id else { return }
+            localDevice = device
+        }
+    }
+
     public func updateConnectionPolicy(_ policy: PeerConnectionPolicy) {
         queue.async { [weak self] in
             guard let self else { return }
