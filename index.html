@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniSpace: One keyboard and pointer for every device on your desk</title>
+<meta name="description" content="Stop switching keyboards between the Macs, Linux PCs, and Windows PCs on your desk. UniSpace lets you arrange their displays and move control across a touching edge from your Mac. It carries text, links, and regular files over your LAN or private Tailscale network without a screen-sharing window. Linux PCs run the UniSpace receiver, and Windows PCs use the one built into Macifier.">
+<link rel="canonical" href="https://layatai.com/unispace">
+<meta property="og:title" content="UniSpace: One keyboard and pointer for every device on your desk">
+<meta property="og:description" content="Stop switching keyboards between the Macs, Linux PCs, and Windows PCs on your desk. UniSpace lets you arrange their displays and move control across a touching edge from your Mac. It carries text, links, and regular files over your LAN or private Tailscale network without a screen-sharing window. Linux PCs run the UniSpace receiver, and Windows PCs use the one built into Macifier.">
+<meta property="og:url" content="https://layatai.com/unispace">
+<meta property="og:image" content="https://layatai.github.io/unispace/unispace.jpg">
+<link rel="icon" href="unispace.png">
+<style>
+:root{color-scheme:dark;--accent:#3ba4f5}
+*{box-sizing:border-box}
+body{margin:0;background:#09090b;color:#fafaf9;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main,footer{max-width:60rem;margin:0 auto;padding:0 1.25rem}
+main{padding-top:4rem}
+.icon{display:block;width:72px;height:72px;border-radius:22%;margin-bottom:1.25rem}
+h1{font-size:1.125rem;font-weight:600;margin:0}
+.tagline{font-size:clamp(2rem,6vw,3.25rem);line-height:1.12;letter-spacing:-.025em;font-weight:600;max-width:18ch;margin:.5rem 0 1.25rem;text-wrap:balance}
+.body,dd{color:#a1a1aa}
+.body{max-width:62ch;margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:2rem 0 1rem}
+.btn{padding:.65rem 1.25rem;border-radius:.5rem;font-weight:600;font-size:.9375rem;text-decoration:none;color:#fafaf9;border:1px solid #3a3a44}
+.btn:hover{border-color:#a1a1aa}
+.primary{background:var(--accent);border-color:var(--accent);color:#09090b}
+.primary:hover{opacity:.9}
+:focus-visible{outline:2px solid #fafaf9;outline-offset:3px;border-radius:.25rem}
+.meta{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;list-style:none;padding:0;margin:0;font-size:.875rem;color:#8b8b95}
+pre{overflow-x:auto;background:#0e0e11;border:1px solid #26262e;border-radius:.5rem;padding:.75rem 1rem;font:.875rem/1.5 ui-monospace,Menlo,monospace}
+.shot{display:block;max-width:100%;height:auto;margin:3rem auto 0;border-radius:.75rem;border:1px solid #26262e}
+h2{font-size:1.5rem;letter-spacing:-.02em;margin:3.5rem 0 1.5rem}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1.75rem 2.5rem;margin:0}
+dt{font-weight:600}
+dd{margin:.25rem 0 0;font-size:.9375rem}
+footer{margin-top:5rem;padding-bottom:3rem;font-size:.875rem;color:#8b8b95}
+footer a{color:#fafaf9}
+</style>
+</head>
+<body>
+<main>
+<img class="icon" src="unispace.png" width="72" height="72" alt="">
+<h1>UniSpace</h1>
+<p class="tagline">One keyboard and pointer for every device on your desk</p>
+<p class="body">Stop switching keyboards between the Macs, Linux PCs, and Windows PCs on your desk. UniSpace lets you arrange their displays and move control across a touching edge from your Mac. It carries text, links, and regular files over your LAN or private Tailscale network without a screen-sharing window. Linux PCs run the UniSpace receiver, and Windows PCs use the one built into Macifier.</p>
+<div class="actions">
+<a class="btn primary" href="https://github.com/layatai/unispace/releases/latest">Download v1.2.0</a>
+<a class="btn" href="https://github.com/layatai/unispace">Source</a>
+</div>
+<ul class="meta"><li>macOS 14+, Linux receiver</li><li>v1.2.0</li><li>Free</li></ul>
+
+<img class="shot" src="unispace.jpg" alt="UniSpace in use">
+<h2>What it does</h2>
+<dl>
+<div><dt>Move across display edges</dt><dd>Arrange displays to match your desk, then move the pointer through a touching edge to control the next device.</dd></div>
+<div><dt>Keep your input together</dt><dd>Keyboard keys, shortcuts, pointer buttons, dragging, scrolling, and supported gestures follow the active device.</dd></div>
+<div><dt>Paste across devices</dt><dd>Copy text, links, and regular files on one compatible device and paste them on another.</dd></div>
+<div><dt>Connect over LAN or Tailscale</dt><dd>Discover devices with Bonjour or connect using a MagicDNS name or Tailscale IP.</dd></div>
+<div><dt>Resume verified file transfers</dt><dd>Encrypted transfers resume from receiver-verified offsets and check files with SHA-256 before publishing them.</dd></div>
+<div><dt>Return control instantly</dt><dd>Press Control-Option-Command-Escape to stop remote control and return focus to your Mac.</dd></div>
+</dl>
+</main>
+<footer>Made by <a href="https://layatai.com">Layatai</a>, who also makes <a href="https://layatai.com/#products">other apps</a>.</footer>
+</body>
+</html>
