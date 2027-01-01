@@ -33,7 +33,7 @@ UniSpace is a native macOS Dock and menu-bar controller for sharing one Mac's ke
 
 ## Built for a shared desk
 
-An experimental [macOS seamless-window preview](Docs/SeamlessWindowImplementation.md) is available from **Seamless Windows…**. It streams one selected window into a native window on a paired Mac. Source hiding, edge dragging, Windows support, and live-device acceptance remain unfinished; this is not yet a complete Coherence/Unity-style mode.
+The experimental [Seamless Windows](Docs/SeamlessWindowImplementation.md) feature streams one window to a paired Mac. After linking the Macs in **Displays**, drag a window by its title bar to the linked edge and release when the destination appears. The original window stays visible on its source Mac.
 
 - **Natural handoff:** move through a configured display edge to control another device, then cross back to return.
 - **Finder and File Explorer continuity:** copy regular files on one trusted device and paste them on another after encrypted streaming and SHA-256 verification.

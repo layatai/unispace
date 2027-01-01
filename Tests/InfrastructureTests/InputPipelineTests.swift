@@ -5,6 +5,35 @@ import XCTest
 import UniSpaceDomain
 
 final class InputPipelineTests: XCTestCase {
+    func testNativeWindowDragBypassesDesktopRoutingWithoutSwallowingMouseEvents() throws {
+        let desktopInput = LockedValues<InputEvent>()
+        let dragInput = LockedValues<CGEventType>()
+        let capture = CGEventInputCapture(mouseAssociationHandler: { _ in }, handler: { event in
+            desktopInput.append(event)
+            return false
+        })
+        capture.setWindowDragHandler { event, localInputAvailable in
+            dragInput.append(event.type)
+            return localInputAvailable && event.type != .leftMouseDown
+        }
+        for type in [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp] {
+            let event = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: type,
+                mouseCursorPosition: CGPoint(x: 10, y: 20), mouseButton: .left))
+            XCTAssertFalse(capture.handle(type: type, event: event))
+        }
+        XCTAssertEqual(dragInput.values, [.leftMouseDown, .leftMouseDragged, .leftMouseUp])
+        XCTAssertEqual(desktopInput.values.count, 1, "Only mouse-down reached KVM routing")
+
+        let normal = try XCTUnwrap(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown,
+            mouseCursorPosition: CGPoint(x: 10, y: 20), mouseButton: .left))
+        XCTAssertFalse(capture.handle(type: .leftMouseDown, event: normal))
+        XCTAssertEqual(desktopInput.values.count, 2)
+        normal.setIntegerValueField(.eventSourceUserData, value: uniSpaceSyntheticEventMarker)
+        XCTAssertFalse(capture.handle(type: .leftMouseDown, event: normal))
+        XCTAssertEqual(dragInput.values.count, 4)
+        XCTAssertEqual(desktopInput.values.count, 2)
+    }
+
     func testCaptureStartReportsPermissionAndTapCreationFailuresDeterministically() {
         let denied = CGEventInputCapture(
             mouseAssociationHandler: { _ in },

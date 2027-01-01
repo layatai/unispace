@@ -17,25 +17,29 @@ public final class SeamlessWindowProxy: NSObject, NSWindowDelegate {
     private var format: CMVideoFormatDescription?
     private var parameters: [Data] = []
     private var needsKeyframe = true
+    private var waitForFrame: Bool
     var nativeWindow: NSWindow { window }
     var isRendering: Bool { surface.video.status == .rendering }
 
-    public convenience init(descriptor: SeamlessWindowDescriptor, sourceName: String) {
+    public convenience init(descriptor: SeamlessWindowDescriptor, sourceName: String, screen: NSScreen? = nil,
+                            waitForFrame: Bool = false) {
         // Actual size (1:1 with the source, in points) whenever it fits this
         // screen; only shrink, preserving aspect, if it's literally bigger
         // than the available space.
-        let available = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1_280, height: 800)
+        let available = (screen ?? NSScreen.main)?.visibleFrame.size ?? CGSize(width: 1_280, height: 800)
         let scale = min(1, available.width / Double(descriptor.width), available.height / Double(descriptor.height))
         let window = SeamlessProxyWindow(contentRect: NSRect(x: 0, y: 0, width: Double(descriptor.width) * scale,
             height: Double(descriptor.height) * scale), styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
-        self.init(descriptor: descriptor, sourceName: sourceName, window: window)
+        self.init(descriptor: descriptor, sourceName: sourceName, window: window, screen: screen, waitForFrame: waitForFrame)
     }
 
     /// Accepts a native host window so foreground routing can be verified
     /// independently of the process activation policy of an XCTest runner.
-    init(descriptor: SeamlessWindowDescriptor, sourceName: String, window: NSWindow) {
+    init(descriptor: SeamlessWindowDescriptor, sourceName: String, window: NSWindow, screen: NSScreen? = nil,
+         waitForFrame: Bool = false) {
         self.window = window
+        self.waitForFrame = waitForFrame
         super.init()
         // AppKit owns title-bar dragging; only the video surface forwards input.
         window.title = "\(descriptor.title) — \(sourceName)"
@@ -57,10 +61,33 @@ public final class SeamlessWindowProxy: NSObject, NSWindowDelegate {
         window.acceptsMouseMovedEvents = true
         surface.input = { [weak self] in self?.onInput?($0) }
         surface.emergencyStop = { [weak self] in self?.onClose?() }
-        window.center()
+        if let screen, let placement = descriptor.placement {
+            window.setFrame(Self.dropFrame(window.frame.size, in: screen.visibleFrame, placement: placement), display: false)
+        } else {
+            window.center()
+        }
+        if !waitForFrame { show() }
+    }
+
+    private func show() {
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(surface)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    static func dropFrame(_ size: CGSize, in available: CGRect, placement: SeamlessWindowPlacement) -> CGRect {
+        let width = min(size.width, available.width), height = min(size.height, available.height)
+        let centerX = available.minX + available.width * placement.position
+        let titleY = available.minY + available.height * placement.position
+        var x = min(max(centerX - width / 2, available.minX), available.maxX - width)
+        var y = min(max(titleY - height + 14, available.minY), available.maxY - height)
+        switch placement.edge {
+        case .left: x = available.minX
+        case .right: x = available.maxX - width
+        case .top: y = available.maxY - height
+        case .bottom: y = available.minY
+        }
+        return CGRect(x: x, y: y, width: width, height: height)
     }
 
     /// AVSampleBufferDisplayLayer owns hardware decoding. No unbounded array of
@@ -126,6 +153,7 @@ public final class SeamlessWindowProxy: NSObject, NSWindowDelegate {
         surface.video.enqueue(sample)
         surface.inputEnabled = true
         needsKeyframe = false
+        if waitForFrame { waitForFrame = false; show() }
         return true
     }
 

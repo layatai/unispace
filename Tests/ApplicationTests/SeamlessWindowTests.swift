@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 import UniSpaceDomain
 @testable import UniSpaceApplication
@@ -68,6 +69,51 @@ final class SeamlessWindowTests: XCTestCase {
             .keyframe(lease.epoch), .visibility(lease.epoch, false)]
         for message in messages { XCTAssertEqual(try SeamlessWindowCodec.decode(SeamlessWindowCodec.encode(message)), message) }
         XCTAssertEqual(try SeamlessWindowCodec.decodeFrame(SeamlessWindowCodec.encode(frame(lease))), frame(lease))
+    }
+
+    func testDropPlacementRoundTripsAndRejectsOutOfRangeCoordinates() throws {
+        let lease = lease()
+        var descriptor = SeamlessWindowDescriptor(id: lease.windowID, title: "Editor", application: "Editor", width: 640, height: 480)
+        for position in [0.0, 0.5, 1.0] {
+            descriptor.placement = SeamlessWindowPlacement(displayID: DisplayID(), edge: .left, position: position)
+            let message = SeamlessWindowMessage.offer(lease, descriptor)
+            XCTAssertEqual(try SeamlessWindowCodec.decode(SeamlessWindowCodec.encode(message)), message)
+        }
+        for position in [-0.1, 1.1, .nan, .infinity] {
+            descriptor.placement = SeamlessWindowPlacement(displayID: DisplayID(), edge: .left, position: position)
+            XCTAssertThrowsError(try SeamlessWindowCodec.encode(.offer(lease, descriptor)))
+        }
+    }
+
+    func testWindowDropUsesTheLinkedDisplayAndKeepsPhysicalDisplaysLocal() throws {
+        let local = DeviceID(), peer = DeviceID()
+        let display = DisplayDescriptor(id: DisplayID(), deviceID: local, name: "Local",
+            frame: DisplayRect(x: -800, y: -600, width: 800, height: 600), scaleFactor: 2, isMain: false)
+        let target = DisplayDescriptor(id: DisplayID(), deviceID: peer, name: "Peer",
+            frame: DisplayRect(x: 0, y: 0, width: 1920, height: 1080), scaleFactor: 1, isMain: true)
+        var topology = DisplayTopology()
+        topology.connect(DisplayEndpoint(displayID: display.id, edge: .right),
+            to: DisplayEndpoint(displayID: target.id, edge: .top))
+        var workspace = WorkspaceSnapshot(id: WorkspaceID(), name: "Drag", localDeviceID: local,
+            devices: [DeviceDescriptor(id: local, name: "Local", displays: [display]),
+                      DeviceDescriptor(id: peer, name: "Peer", displays: [target])], topology: topology)
+        let point = CGPoint(x: -1, y: -450)
+        let transition = try XCTUnwrap(EdgeRouter.windowDropTransition(at: point, workspace: workspace,
+            local: local, eligiblePeers: [peer]))
+        XCTAssertEqual(transition.targetDisplayID, target.id)
+        XCTAssertEqual(transition.entryEdge, .top)
+        XCTAssertEqual(transition.normalizedPosition, 0.25)
+        XCTAssertNil(EdgeRouter.windowDropTransition(at: point, workspace: workspace, local: local, eligiblePeers: []))
+        XCTAssertEqual(EdgeRouter.windowDropTransition(at: CGPoint(x: -8, y: -450), workspace: workspace,
+            local: local, eligiblePeers: [peer]), transition)
+        for x in [-20.0, 20.0, 1000.0] {
+            XCTAssertNil(EdgeRouter.windowDropTransition(at: CGPoint(x: x, y: -450), workspace: workspace,
+                local: local, eligiblePeers: [peer]))
+        }
+
+        workspace.devices[0].displays.append(DisplayDescriptor(id: DisplayID(), deviceID: local, name: "Physical neighbor",
+            frame: DisplayRect(x: 0, y: -600, width: 800, height: 600), scaleFactor: 2, isMain: false))
+        XCTAssertNil(EdgeRouter.windowDropTransition(at: point, workspace: workspace, local: local, eligiblePeers: [peer]))
     }
     func testInputAndAllocationBoundsRejectUntrustedValues() throws {
         for input in [SeamlessInput(kind: .move, x: .nan), SeamlessInput(kind: .move, y: 1.1),

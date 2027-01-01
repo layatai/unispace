@@ -22,6 +22,7 @@
 		0B8CA8899A2919813D85B444 /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 184432B7A6AD87798C281699 /* WorkspaceView.swift */; };
 		0C466C3AB00B8FAC0248732E /* FileTransferCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71BEC5E7C00EDCDE82FDA3C7 /* FileTransferCoordinator.swift */; };
 		0D80347FA24318FDBC9EC86D /* UniSpaceInfrastructure.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A92FBB5C74B263098DBE15F3 /* UniSpaceInfrastructure.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		0DA122CC1D210F3AD59A3835 /* SeamlessWindowParking.swift in Sources */ = {isa = PBXBuildFile; fileRef = A005A651F4DB16285D08009D /* SeamlessWindowParking.swift */; };
 		0F4A48BA1E5ED7EF257988EE /* ClipboardProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A35CD7D5BF4D7C94C7427086 /* ClipboardProtocol.swift */; };
 		0FD70E2DF57D3C4771CADD97 /* UniSpaceInfrastructure.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A92FBB5C74B263098DBE15F3 /* UniSpaceInfrastructure.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		113BF8CD86F1512EACABE4CF /* TwoProcessSimulationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E124D2AC0DF1143B1DFE882 /* TwoProcessSimulationTests.swift */; };
@@ -41,6 +42,7 @@
 		226EF79ED0B50E3504DC4EDD /* UniSpaceClipboardProviderShared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DF2D1996626052C12F220B62 /* UniSpaceClipboardProviderShared.framework */; };
 		22C3836F82F335609B866861 /* UniSpaceUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BB0E1195B12A9CCB81CDE1 /* UniSpaceUITests.swift */; };
 		22C43ADAB634554371FF0519 /* FileTransferCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2CB43EB0672129457FEECEC /* FileTransferCoordinatorTests.swift */; };
+		2446CA3A1EF766AA41058F94 /* SeamlessWindowDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08011C60F49D4CEA2D1B316C /* SeamlessWindowDrag.swift */; };
 		248856F9D8F49575B93537B7 /* SeamlessWindowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A08F40E269654673542DE2F0 /* SeamlessWindowTests.swift */; };
 		24B33FD1749F833343D4F583 /* Contracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5EF85F3792D7B832147692C /* Contracts.swift */; };
 		29CE3E95448FF99F748E7C04 /* EdgeRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E5A6E1D4BB67A7DC9361AD /* EdgeRouter.swift */; };
@@ -479,6 +481,7 @@
 		05A832230695791A7DC5065D /* StateMachineCoverageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StateMachineCoverageTests.swift; sourceTree = "<group>"; };
 		05F047B5B71179922FCBE2DD /* ConnectionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionPolicy.swift; sourceTree = "<group>"; };
 		0731731EF8A338699B9075C7 /* RealtimeInputReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealtimeInputReceiver.swift; sourceTree = "<group>"; };
+		08011C60F49D4CEA2D1B316C /* SeamlessWindowDrag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessWindowDrag.swift; sourceTree = "<group>"; };
 		0AEF73B525A88842DE7C9086 /* SimulationNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulationNode.swift; sourceTree = "<group>"; };
 		0AF97B717BDB627D49A5046C /* AsyncTestWait.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AsyncTestWait.swift; sourceTree = "<group>"; };
 		0BEEFF85ADC6073F10990C58 /* SystemDisplayCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemDisplayCatalog.swift; sourceTree = "<group>"; };
@@ -568,6 +571,7 @@
 		9714DC0D2D51439743192501 /* PersistentFileSourceProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistentFileSourceProviderTests.swift; sourceTree = "<group>"; };
 		99336AF6F5B53F63D7F3024F /* FileTransferDestinationResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferDestinationResolver.swift; sourceTree = "<group>"; };
 		9B6E8B1FA2B7DDB5F10F7EDE /* SystemLoginItemController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemLoginItemController.swift; sourceTree = "<group>"; };
+		A005A651F4DB16285D08009D /* SeamlessWindowParking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessWindowParking.swift; sourceTree = "<group>"; };
 		A08F40E269654673542DE2F0 /* SeamlessWindowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessWindowTests.swift; sourceTree = "<group>"; };
 		A1BE923FB4020D06D807BE12 /* SeamlessWindowService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeamlessWindowService.swift; sourceTree = "<group>"; };
 		A22156FBFA8C341F3E0E3494 /* ControlRoutingPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlRoutingPolicy.swift; sourceTree = "<group>"; };
@@ -933,7 +937,9 @@
 				F9C5F32518159BD61F4A0006 /* SandboxTransferStore.swift */,
 				76D41CEF438FEFC2BA9CE978 /* SeamlessWindowCapture.swift */,
 				CC38920B326293A209B84DFC /* SeamlessWindowConnection.swift */,
+				08011C60F49D4CEA2D1B316C /* SeamlessWindowDrag.swift */,
 				EB1A09CC4D1B2F7D126F1442 /* SeamlessWindowInput.swift */,
+				A005A651F4DB16285D08009D /* SeamlessWindowParking.swift */,
 				2AFC6A90264C9CB57CA0405D /* SeamlessWindowProxy.swift */,
 				A1BE923FB4020D06D807BE12 /* SeamlessWindowService.swift */,
 				0C331D8FA11D4F29D3B727E0 /* SecureChannelCodable.swift */,
@@ -1555,7 +1561,9 @@
 				4854AC4D14047AAF36821B33 /* SandboxTransferStore.swift in Sources */,
 				2B6B799EA34029E41CA235E0 /* SeamlessWindowCapture.swift in Sources */,
 				03876D6A3CCCE33EE681B0BF /* SeamlessWindowConnection.swift in Sources */,
+				2446CA3A1EF766AA41058F94 /* SeamlessWindowDrag.swift in Sources */,
 				09E5B74F9385797A26BE43BA /* SeamlessWindowInput.swift in Sources */,
+				0DA122CC1D210F3AD59A3835 /* SeamlessWindowParking.swift in Sources */,
 				AF8E1B8A43F4A0FF8C4CBDB6 /* SeamlessWindowProxy.swift in Sources */,
 				4B054835C3F4DDFCA217DEC6 /* SeamlessWindowService.swift in Sources */,
 				A950D891DECD7A66E03B3CB3 /* SecureChannelCodable.swift in Sources */,
