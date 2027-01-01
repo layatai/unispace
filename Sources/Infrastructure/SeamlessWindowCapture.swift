@@ -27,6 +27,37 @@ public final class SeamlessWindowCapture: SeamlessCaptureSource {
         return try SeamlessWindowInput(window: window)
     }
 
+    #if DEBUG
+    func parking(for id: RemoteWindowID, returnOrigin: CGPoint?) throws -> SeamlessWindowParking {
+        guard let window = windows[id], let pid = window.owningApplication?.processID else {
+            throw SeamlessWindowError.unavailable
+        }
+        let reference = SeamlessWindowDrag.Window(id: window.windowID, pid: pid, frame: window.frame)
+        guard let frame = reference.currentFrame() else { throw SeamlessWindowError.unavailable }
+        let identity = SeamlessWindowDrag.Window(id: window.windowID, pid: pid, frame: frame)
+        _ = try SeamlessWindowParking.display()
+        return try SeamlessWindowParking(captured: window, identity: identity, returnOrigin: returnOrigin)
+    }
+
+    func refreshParkedWindow(_ id: RemoteWindowID) async throws {
+        guard let original = windows[id] else { throw SeamlessWindowError.unavailable }
+        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+        try Task.checkCancellation()
+        guard let current = content.windows.first(where: {
+            $0.windowID == original.windowID && $0.owningApplication?.processID == original.owningApplication?.processID
+        }) else { throw SeamlessWindowError.unavailable }
+        windows[id] = current
+    }
+    #endif
+
+    func descriptor(forWindow id: CGWindowID, ownerPID: pid_t) async throws -> SeamlessWindowDescriptor {
+        let descriptors = try await catalog()
+        guard let match = descriptors.first(where: {
+            windows[$0.id]?.windowID == id && windows[$0.id]?.owningApplication?.processID == ownerPID
+        }) else { throw SeamlessWindowError.unavailable }
+        return match
+    }
+
     public func catalog() async throws -> [SeamlessWindowDescriptor] {
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         var next: [RemoteWindowID: SCWindow] = [:]

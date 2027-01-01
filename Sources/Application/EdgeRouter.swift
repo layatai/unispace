@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import UniSpaceDomain
 
@@ -174,6 +175,44 @@ public struct ControlTransferGuard: Equatable, Sendable {
 }
 
 public enum EdgeRouter {
+    /// A window drop uses the directly linked peer. A physical local display
+    /// beyond the boundary takes priority over a workspace link.
+    public static func windowDropTransition(
+        at point: CGPoint,
+        workspace: WorkspaceSnapshot,
+        local: DeviceID,
+        eligiblePeers: Set<DeviceID>
+    ) -> EdgeTransition? {
+        let displays = workspace.devices.flatMap(\.displays)
+        let localDisplays = displays.filter { $0.deviceID == local }
+        let displaysByID = index(displays)
+        let dropBand = 12.0 // Arm before the OS clamps the pointer at the physical edge.
+        return localDisplays.flatMap { source in
+            DisplayEdge.allCases.compactMap { edge -> (EdgeTransition, Double)? in
+                let frame = source.frame
+                let distance = abs(Self.distance(to: edge, of: frame, x: point.x, y: point.y))
+                guard distance <= dropBand else { return nil }
+                let outside: CGPoint
+                switch edge {
+                case .left, .right:
+                    guard point.y >= frame.minY, point.y <= frame.maxY else { return nil }
+                    outside = CGPoint(x: edge == .left ? frame.minX - 1 : frame.maxX + 1, y: point.y)
+                case .top, .bottom:
+                    guard point.x >= frame.minX, point.x <= frame.maxX else { return nil }
+                    outside = CGPoint(x: point.x, y: edge == .top ? frame.maxY + 1 : frame.minY - 1)
+                }
+                guard !localDisplays.contains(where: { display in
+                    let frame = display.frame
+                    return CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height).contains(outside)
+                }), let route = makeTransition(source: source, edge: edge, x: point.x, y: point.y,
+                    localDeviceID: local, displays: displays, displaysByID: displaysByID,
+                    topology: workspace.topology, availableDeviceIDs: nil), eligiblePeers.contains(route.targetDeviceID)
+                else { return nil }
+                return (route, distance)
+            }
+        }.min { $0.1 < $1.1 }?.0
+    }
+
     public static func transition(
         x: Double,
         y: Double,

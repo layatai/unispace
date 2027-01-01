@@ -3,13 +3,101 @@ import AppKit
 import CoreVideo
 import CoreMedia
 import Network
+import Testing
 import XCTest
 import UniSpaceApplication
 import UniSpaceDomain
 @testable import UniSpaceInfrastructure
 
 @MainActor
+struct NativeWindowDragTests {
+    enum Gesture: CaseIterable { case move, select, resize, backAway, escape, changedPeer }
+
+    @Test(arguments: Gesture.allCases) func edgeDropRequiresAnUncancelledNativeMove(_ gesture: Gesture) throws {
+        let drag = SeamlessWindowDrag()
+        let window = SeamlessWindowDrag.Window(id: 1, pid: 2, frame: CGRect(x: 0, y: 0, width: 500, height: 400))
+        var frame = window.frame
+        var peer = DeviceID()
+        let source = DisplayID(), target = DisplayID()
+        var dropped: [DeviceID] = []
+        // Use an artificial edge off any real monitor so tests don't open a panel.
+        let edge = 50_000.0
+        func mouse(_ type: CGEventType, x: Double) throws -> Bool {
+            let event = try #require(CGEvent(mouseEventSource: nil, mouseType: type,
+                mouseCursorPosition: CGPoint(x: x, y: 50), mouseButton: .left))
+            return handle(type, event)
+        }
+        func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+            drag.handle(WindowDragInput(type: type, event: event), localInputAvailable: true,
+                pick: { _ in .source(window) }, route: { _, point in
+                    guard point.x >= edge else { return nil }
+                    return EdgeTransition(sourceDisplayID: source, sourceEdge: .right,
+                        targetDisplayID: target, targetDeviceID: peer, entryEdge: .left, normalizedPosition: 0.5)
+                }, currentFrame: { _ in frame }, name: { _ in "Peer" }, drop: { _, route in
+                    dropped.append(route.targetDeviceID)
+                })
+        }
+        #expect(try !mouse(.leftMouseDown, x: edge - 100))
+        switch gesture {
+        case .select: break
+        case .resize: frame.size.width += 100; frame.origin.x += 100
+        default: frame.origin.x += 100
+        }
+        #expect(try mouse(.leftMouseDragged, x: edge), "A held local drag never starts KVM routing")
+        if gesture == .escape {
+            let escape = try #require(CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true))
+            #expect(!handle(.keyDown, escape))
+        }
+        if gesture == .changedPeer { peer = DeviceID() }
+        _ = try mouse(.leftMouseUp, x: gesture == .backAway ? edge - 10 : edge)
+        #expect(dropped == (gesture == .move ? [peer] : []))
+    }
+}
+
+@MainActor
 final class SeamlessWindowConnectionTests: XCTestCase {
+    func testDesktopOverlayDoesNotBlockPickingTheFrontNormalWindow() throws {
+        let frame = CGRect(x: -1600, y: 200, width: 240, height: 300)
+        let overlay: [String: Any] = [
+            kCGWindowLayer as String: 20,
+            kCGWindowAlpha as String: 1.0,
+            kCGWindowBounds as String: CGRect(x: -2560, y: 0, width: 2560, height: 1440).dictionaryRepresentation
+        ]
+        let frontWindow: [String: Any] = [
+            kCGWindowLayer as String: 0,
+            kCGWindowNumber as String: CGWindowID(42),
+            kCGWindowOwnerPID as String: pid_t(12),
+            kCGWindowBounds as String: frame.dictionaryRepresentation
+        ]
+        var backWindow = frontWindow
+        backWindow[kCGWindowNumber as String] = CGWindowID(43)
+        let titleBar = CGPoint(x: frame.midX, y: frame.minY + 8)
+
+        let grabbed = try XCTUnwrap(SeamlessWindowDrag.Window.under(titleBar, in: [overlay, frontWindow, backWindow]))
+        XCTAssertEqual(grabbed.id, 42)
+        XCTAssertEqual(grabbed.pid, 12)
+        XCTAssertEqual(grabbed.frame, frame)
+        XCTAssertNil(SeamlessWindowDrag.Window.under(titleBar, in: [overlay]))
+    }
+
+    func testDropFrameStaysOnTheDestinationDisplay() {
+        let screen = CGRect(x: -1440, y: 24, width: 1440, height: 876)
+        let size = CGSize(width: 640, height: 480)
+        let id = DisplayID()
+        let left = SeamlessWindowProxy.dropFrame(size, in: screen,
+            placement: SeamlessWindowPlacement(displayID: id, edge: .left, position: 0.75))
+        XCTAssertEqual(left, CGRect(x: -1440, y: 215, width: 640, height: 480))
+        let right = SeamlessWindowProxy.dropFrame(size, in: screen,
+            placement: SeamlessWindowPlacement(displayID: id, edge: .right, position: 0))
+        XCTAssertEqual(right.origin, CGPoint(x: -640, y: 24))
+        let top = SeamlessWindowProxy.dropFrame(size, in: screen,
+            placement: SeamlessWindowPlacement(displayID: id, edge: .top, position: 1))
+        XCTAssertEqual(top.origin, CGPoint(x: -640, y: 420))
+        let oversized = SeamlessWindowProxy.dropFrame(CGSize(width: 4000, height: 4000), in: screen,
+            placement: SeamlessWindowPlacement(displayID: id, edge: .bottom, position: 0.5))
+        XCTAssertEqual(oversized, screen)
+    }
+
     func testClickHitTestIdentifiesOccludingWindow() {
         let bounds = CGRect(x: 0, y: 0, width: 640, height: 480).dictionaryRepresentation
         let shared: [String: Any] = [kCGWindowNumber as String: UInt32(42), kCGWindowBounds as String: bounds, kCGWindowLayer as String: 0]
@@ -37,6 +125,28 @@ final class SeamlessWindowConnectionTests: XCTestCase {
         XCTAssertEqual(large.height % 2, 0)
         XCTAssertThrowsError(try SeamlessWindowCapture.captureSize(points: .zero, scale: 2))
     }
+
+    func testProxyWaitsForAnActualFrameBeforeShowing() async throws {
+        _ = NSApplication.shared
+        let frame = try await encodedFrame(epoch: UUID())
+        let descriptor = SeamlessWindowDescriptor(id: RemoteWindowID(), title: "Pending fixture",
+            application: "Fixture", width: 640, height: 480)
+        let proxy = SeamlessWindowProxy(descriptor: descriptor, sourceName: "Source", waitForFrame: true)
+        defer { proxy.close() }
+        XCTAssertFalse(proxy.nativeWindow.isVisible)
+        XCTAssertTrue(try proxy.display(frame))
+        XCTAssertTrue(proxy.nativeWindow.isVisible)
+    }
+
+    #if DEBUG
+    func testParkingPreservesSizeAndRefusesOversizedWindows() {
+        let display = CGRect(x: -2560, y: -40, width: 2560, height: 1440)
+        let window = CGRect(x: 33, y: 100, width: 800, height: 600)
+        let frame = SeamlessWindowParking.destination(for: window, on: display)
+        XCTAssertEqual(frame, CGRect(x: -1680, y: 380, width: 800, height: 600))
+        XCTAssertNil(SeamlessWindowParking.destination(for: window.insetBy(dx: -1000, dy: 0), on: display))
+    }
+    #endif
 
     func testRetinaFrameEncodesAndDisplaysAtNativeResolution() async throws {
         _ = NSApplication.shared
@@ -494,8 +604,13 @@ final class SeamlessWindowConnectionTests: XCTestCase {
         // Accepted, so beginCapture() is running and parked inside start().
         try await eventually { capture.starts == 1 }
         service.returnHome()
+        service.returnHome()
+        try await eventually { capture.stops == 1 }
+        XCTAssertTrue(service.isPresenting, "Teardown must not admit a new owner while cancelled startup is settling")
+        XCTAssertThrowsError(try service.present(capture.descriptor, on: destination.id))
+        capture.releaseStart()
         try await eventually { !service.isPresenting }
-        XCTAssertGreaterThan(capture.stops, 0, "Teardown must stop capture even mid-startup")
+        XCTAssertEqual(capture.stops, 1, "Repeated return must not queue another teardown")
         // The service must be usable again rather than permanently busy.
         try service.present(capture.descriptor, on: destination.id)
     }

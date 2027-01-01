@@ -10,15 +10,10 @@ public struct SystemDisplayCatalog: DisplayCatalog {
 
     public func currentDisplays(for deviceID: DeviceID) -> [DisplayDescriptor] {
         NSScreen.screens.compactMap { screen in
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
-                return nil
-            }
-            let displayID = CGDirectDisplayID(number.uint32Value)
-            let displayUUID = CGDisplayCreateUUIDFromDisplayID(displayID).takeRetainedValue()
-            guard let uuid = UUID(uuidString: CFUUIDCreateString(nil, displayUUID) as String) else { return nil }
+            guard let id = Self.identifier(for: screen, deviceID: deviceID) else { return nil }
             let frame = screen.frame
             return DisplayDescriptor(
-                id: Self.stableIdentifier(deviceID: deviceID, displayUUID: uuid),
+                id: id,
                 deviceID: deviceID,
                 name: screen.localizedName,
                 frame: DisplayRect(
@@ -31,6 +26,21 @@ public struct SystemDisplayCatalog: DisplayCatalog {
                 isMain: screen == NSScreen.main
             )
         }
+    }
+
+    @MainActor
+    static func screen(for id: DisplayID, deviceID: DeviceID) -> NSScreen? {
+        NSScreen.screens.first { identifier(for: $0, deviceID: deviceID) == id }
+    }
+
+    private static func identifier(for screen: NSScreen, deviceID: DeviceID) -> DisplayID? {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let displayUUID = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue(),
+              let uuid = UUID(uuidString: CFUUIDCreateString(nil, displayUUID) as String) else { return nil }
+        #if DEBUG
+        guard !SeamlessWindowParking.reserves(uuid) else { return nil }
+        #endif
+        return stableIdentifier(deviceID: deviceID, displayUUID: uuid)
     }
 
     /// Core Graphics UUIDs identify a physical display on one Mac, but the

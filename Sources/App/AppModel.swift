@@ -63,11 +63,21 @@ final class AppModel: ObservableObject {
     private var lastBoundaryTime: UInt64 = 0
     private var controlTransferGuard = ControlTransferGuard()
     private var pendingActivationInput: PendingActivationInput?
+    var handleWindowDrag: ((WindowDragInput, Bool) -> Bool)?
 
     let localDeviceID: DeviceID
 
     init() {
         self.localDeviceID = Self.loadDeviceID()
+        capture.setWindowDragHandler { [weak self] event, unsuppressed in
+            guard Thread.isMainThread else { return false }
+            return MainActor.assumeIsolated {
+                guard let self else { return false }
+                let localInputAvailable = unsuppressed && self.pendingActivationInput == nil
+                    && self.controlSessionSnapshot.phase == .idle
+                return self.handleWindowDrag?(event, localInputAvailable) ?? false
+            }
+        }
         transport.eventTracer = { [diagnosticLog] message in diagnosticLog.record(message) }
         configurePairingCallbacks()
         injector.pointerPositionHandler = { [weak self] x, y in

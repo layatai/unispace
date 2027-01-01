@@ -28,6 +28,18 @@ public struct RemoteWindowID: UUIDIdentifier {
     public init(rawValue: UUID = UUID()) { self.rawValue = rawValue }
 }
 
+public struct SeamlessWindowPlacement: Codable, Equatable, Sendable {
+    public let displayID: DisplayID
+    public let edge: DisplayEdge
+    public let position: Double
+
+    public init(displayID: DisplayID, edge: DisplayEdge, position: Double) {
+        self.displayID = displayID
+        self.edge = edge
+        self.position = position
+    }
+}
+
 /// Native window identifiers never cross the wire. Reopening the same native
 /// window gets a fresh identity; every presentation has its own random epoch.
 public struct WindowPresentationLease: Codable, Equatable, Sendable {
@@ -54,6 +66,7 @@ public struct SeamlessWindowDescriptor: Codable, Equatable, Sendable {
     /// Optional 32-by-32 RGBA pixels, sent only with the presentation offer.
     public var applicationIconRGBA: Data?
     public var applicationIconPNG: Data?
+    public var placement: SeamlessWindowPlacement?
 
     public init(id: RemoteWindowID, title: String, application: String, width: Int, height: Int) {
         self.id = id; self.title = title; self.application = application
@@ -68,6 +81,9 @@ public struct SeamlessWindowDescriptor: Codable, Equatable, Sendable {
             throw SeamlessWindowError.invalidMessage
         }
         if let applicationIconPNG, applicationIconPNG.isEmpty || applicationIconPNG.count > 12_288 {
+            throw SeamlessWindowError.invalidMessage
+        }
+        if let placement, !(0...1).contains(placement.position) {
             throw SeamlessWindowError.invalidMessage
         }
         try Self.validateSize(width: width, height: height)

@@ -46,6 +46,9 @@ final class SeamlessWindowViewModel: ObservableObject {
     func bind(to appModel: AppModel) {
         guard subscription == nil else { return }
         self.appModel = appModel
+        appModel.handleWindowDrag = { [weak self] event, localInputAvailable in
+            self?.service.handleWindowDrag(event, localInputAvailable: localInputAvailable) ?? false
+        }
         subscription = appModel.continuityContextPublisher.receive(on: RunLoop.main).sink { [weak self, weak appModel] context in
             guard let self, let appModel else { return }
             self.refresh(context, local: appModel.localDevice)
@@ -118,7 +121,7 @@ final class SeamlessWindowViewModel: ObservableObject {
         for peer in peers {
             guard enabled, !busy, !Task.isCancelled else { return }
             do {
-                let catalog = try await service.fetchCatalog(from: peer.id)
+                let catalog = try await service.fetchCatalog(from: peer.id, keepConnectionForPull: false)
                 guard enabled, !busy else { return }
                 remoteCatalogs[peer.id] = catalog
             } catch {
@@ -174,6 +177,7 @@ struct SeamlessWindowView: View {
     }
     private var needsSeamlessPermissions: Bool {
         appModel.postEventsPermission != .granted || appModel.screenRecordingPermission != .granted
+            || appModel.inputMonitoringPermission != .granted
     }
 
     var body: some View {
@@ -189,7 +193,9 @@ struct SeamlessWindowView: View {
                 permissionsCard
                 sharingCard
 
-                Text("Use the menu-bar icon to move windows to or from another Mac. Keep the source window visible. Closing the moved window ends sharing. Control Option Command Escape returns it home.")
+                Text("Drag a window by its title bar to a linked display edge. Release when the destination Mac appears. Drag it back the same way, close it on the other Mac, or use the menu bar to move windows.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Enable window sharing on both Macs. Dragging requires Input Monitoring. Standard builds leave the source window visible.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .frame(maxWidth: Metrics.contentWidth)
@@ -218,6 +224,14 @@ struct SeamlessWindowView: View {
                     detail: "Lets UniSpace capture the window it's sharing to another Mac.",
                     state: appModel.screenRecordingPermission,
                     permission: .screenRecording,
+                    model: appModel
+                )
+                Divider().padding(.leading, 44)
+                PermissionRow(
+                    title: "Input Monitoring",
+                    detail: "Lets UniSpace recognize window drags at linked display edges.",
+                    state: appModel.inputMonitoringPermission,
+                    permission: .inputMonitoring,
                     model: appModel
                 )
             }

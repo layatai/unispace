@@ -77,6 +77,7 @@ public final class CGEventInputCapture: InputCapture, @unchecked Sendable {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var callback: (@Sendable (InputEvent) -> Bool)?
+    private var windowDragHandler: (@Sendable (WindowDragInput, Bool) -> Bool)?
     private var suppressionEnabled = false
     private var cursorSuppression = CursorSuppressionState()
     private var pendingCursorWarp: PendingCursorWarp?
@@ -117,6 +118,10 @@ public final class CGEventInputCapture: InputCapture, @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return suppressionEnabled
+    }
+
+    public func setWindowDragHandler(_ handler: @escaping @Sendable (WindowDragInput, Bool) -> Bool) {
+        lock.withLock { windowDragHandler = handler }
     }
 
     public func start(handler: @escaping @Sendable (InputEvent) -> Bool) throws {
@@ -185,7 +190,9 @@ public final class CGEventInputCapture: InputCapture, @unchecked Sendable {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             lock.lock()
             if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: true) }
+            let handler = windowDragHandler
             lock.unlock()
+            _ = handler?(WindowDragInput(type: type, event: event), false)
             return false
         }
         if event.getIntegerValueField(.eventSourceUserData) == uniSpaceSyntheticEventMarker {
@@ -194,6 +201,7 @@ public final class CGEventInputCapture: InputCapture, @unchecked Sendable {
         let now = uptimeProvider()
         lock.lock()
         let suppress = suppressionEnabled
+        let windowDragHandler = windowDragHandler
         let pendingWarp = pendingCursorWarp
         let isPointerMotion = Self.isPointerMotion(type)
         let isCursorWarpEvent = pendingWarp.map {
@@ -204,6 +212,12 @@ public final class CGEventInputCapture: InputCapture, @unchecked Sendable {
         }
         lock.unlock()
         if isCursorWarpEvent { return suppress }
+        switch type {
+        case .leftMouseDown, .leftMouseDragged, .leftMouseUp, .keyDown:
+            // A native window drag stays with WindowServer, not the KVM route.
+            if windowDragHandler?(WindowDragInput(type: type, event: event), !suppress) == true { return suppress }
+        default: break
+        }
         guard let input = Self.convert(type: type, event: event) else { return false }
         lock.lock()
         let callback = callback

@@ -18,6 +18,9 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
     private let process: pid_t
     private let windowID: CGWindowID
     private let approvedFrame: CGRect
+    #if DEBUG
+    var parking: SeamlessWindowParking?
+    #endif
     private var keys = Set<CGKeyCode>()
     private var buttons = Set<UInt32>()
     private var lastPoint = CGPoint.zero
@@ -43,8 +46,15 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
         else { return false }
         // Minimized/closed windows leave the on-screen list; size drift ends input.
         return Self.onScreenWindows(ownerPID: process).contains {
-            $0.id == windowID && $0.frame.sizeMatches(approvedFrame.size)
+            $0.id == windowID && permits($0.frame)
         }
+    }
+
+    private func permits(_ frame: CGRect) -> Bool {
+        #if DEBUG
+        if let parking { return parking.contains(frame) }
+        #endif
+        return frame.sizeMatches(approvedFrame.size)
     }
 
     public func send(_ input: SeamlessInput) throws {
@@ -52,7 +62,7 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
         if input.kind == .releaseAll { releaseAll(); return }
         guard isAvailable,
               let bounds = Self.onScreenWindows(ownerPID: process).first(where: {
-                  $0.id == windowID && $0.frame.sizeMatches(approvedFrame.size)
+                  $0.id == windowID && permits($0.frame)
               })?.frame
         else { throw SeamlessWindowError.unavailable }
         let point = CGPoint(x: bounds.minX + input.x * max(0, bounds.width - 1),
@@ -67,7 +77,12 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
                 throw SeamlessWindowError.unavailable
             }
             NSApp.yieldActivation(to: application)
-            guard application.activate(options: [.activateAllWindows]) else {
+            #if DEBUG
+            let options: NSApplication.ActivationOptions = parking == nil ? [.activateAllWindows] : []
+            #else
+            let options: NSApplication.ActivationOptions = [.activateAllWindows]
+            #endif
+            guard application.activate(options: options) else {
                 throw SeamlessWindowError.inputBlocked
             }
             let deadline = Date().addingTimeInterval(0.5)
@@ -83,6 +98,17 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
                 throw SeamlessWindowError.inputBlocked
             }
         }
+        #if DEBUG
+        if let parking {
+            switch input.kind {
+            case .keyDown, .keyUp, .flagsChanged:
+                guard parking.isFocused else { throw SeamlessWindowError.inputBlocked }
+            case .move, .scroll:
+                guard Self.frontWindow(at: point) == windowID else { throw SeamlessWindowError.inputBlocked }
+            default: break
+            }
+        }
+        #endif
         if (input.kind == .leftUp || input.kind == .leftDrag), !buttons.contains(CGMouseButton.left.rawValue) { return }
         if (input.kind == .rightUp || input.kind == .rightDrag), !buttons.contains(CGMouseButton.right.rawValue) { return }
         lastPoint = point
@@ -92,6 +118,9 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
         // dropped without this. The other remote-input path in this codebase
         // (CGEventInputInjector) already does this for the same reason.
         if input.kind != .keyDown, input.kind != .keyUp, input.kind != .flagsChanged {
+            #if DEBUG
+            parking?.rememberCursor()
+            #endif
             CGWarpMouseCursorPosition(point)
         }
         let event: CGEvent?
@@ -142,6 +171,9 @@ public final class SeamlessWindowInput: SeamlessInputTarget {
         let flags = CGEvent(keyboardEventSource: nil, virtualKey: 56, keyDown: false)
         flags?.type = .flagsChanged; flags?.flags = []
         post(flags)
+        #if DEBUG
+        parking?.restoreCursor()
+        #endif
     }
 
     private func post(_ event: CGEvent?) {
